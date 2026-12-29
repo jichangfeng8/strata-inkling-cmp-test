@@ -9,7 +9,7 @@
 //   pass 1: grid (128 slices, rows): each block sorts its 1563-element slice (2048 keys, bitonic, shared memory) and keeps 128
 //   pass 2: grid (8 groups, rows): merges 16 sorted lists of 128 (2048 keys) -> 128
 //   pass 3: grid (1, rows): merges 8 lists (1024 keys, padded) -> 128
-// The finite flag: every id that is a multiple of 67 (what finite_logits() in ink_serve.h looks at) must be finite.
+// The finite flag: every logit in the row must be finite; pass 1 visits every vocabulary entry.
 #pragma once
 
 #include <cstdint>
@@ -66,7 +66,7 @@ __global__ void __launch_bounds__(kTopkThreads) k_ink_topk_pass1(const float* __
         if (i < S && g < V) {
             const float v = r[g];
             key = ink_topk_key(v, g);
-            if (g % 67 == 0 && !isfinite(v)) bad = 1;
+            if (!isfinite(v)) bad = 1;
         }
         s_key[i] = key;
     }
