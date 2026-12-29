@@ -168,7 +168,9 @@ inline int32_t sample_logits(float* lg, int V, const SampleOpts& s, const std::v
 }
 
 inline bool finite_logits(const float* lg, int V) noexcept {
-    for (int i = 0; i < V; i += 67) if (!std::isfinite(lg[i])) return false;
+    // Validate the complete row. Sampling only every 67th entry can miss a NaN/Inf
+    // at an arbitrary vocabulary index and let a poisoned row reach the sampler.
+    for (int i = 0; i < V; ++i) if (!std::isfinite(lg[i])) return false;
     return true;
 }
 
