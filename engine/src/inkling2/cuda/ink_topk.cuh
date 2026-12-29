@@ -50,7 +50,7 @@ __device__ __forceinline__ void ink_topk_sort2048(uint64_t* a) {
     }
 }
 
-// pass 1: rows [nrows, V] row-major -> out[(row * kTopkSlices + slice) * 128 ..), fin[row] &= every 67th logit finite
+// pass 1: rows [nrows, V] row-major -> out[(row * kTopkSlices + slice) * 128 ..), fin[row] &= every logit is finite
 __global__ void __launch_bounds__(kTopkThreads) k_ink_topk_pass1(const float* __restrict__ logits, int V,
                                                                  uint64_t* __restrict__ out, int* __restrict__ fin) {
     INK_PDL_WAIT();   // PERF-STEP: first statement on every path (programmatic dependent launch)
@@ -133,7 +133,7 @@ struct InkTopkScratch {
 
     // launches the three passes and the copy of the small results to the pinned buffers on `st` (the caller synchronizes)
     cudaError_t run(const float* d_logits, int rows, int V, cudaStream_t st) {
-        // every flag starts non-zero (0x01010101); a block that sees a non-finite logit at a multiple of 67 ANDs it to 0
+        // Every flag starts non-zero (0x01010101); any block that sees a non-finite logit ANDs it to 0
         cudaError_t e = cudaMemsetAsync(d_fin, 1, (size_t)rows * sizeof(int), st);
         if (e != cudaSuccess) return e;
         k_ink_topk_pass1<<<dim3(kTopkSlices, rows), kTopkThreads, 0, st>>>(d_logits, V, d_p1, d_fin);
