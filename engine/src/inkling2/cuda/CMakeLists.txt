@@ -126,6 +126,16 @@ target_link_libraries(strata-inkling-vit-check PRIVATE strata_inkling_core CUDA:
 # The tensor-core split-K attention on the K8V8 / K8V4 caches (ink_attn_tc.cuh) against the old kernel on the same bytes: 32K / 128K / 262K, M = 1 and 12, the V amax > 14 saturation case,
 # FP16 / FP8 as the untouched-path guard; plus the three switch gates (K8V8 / K8V4 opt-in, MIN_CTX). A GPU test: 77 (skipped) without a CUDA device or below sm_80.
 if(STRATA_BUILD_TESTS)
+  # Exact GPU Top-128 output vs CPU partial_sort, including tie ordering and a
+  # NaN at a vocabulary index not aligned to the former stride-67 check.
+  add_executable(ink_topk_test "${CMAKE_CURRENT_SOURCE_DIR}/ink_topk_test.cu")
+  target_include_directories(ink_topk_test PRIVATE ${_ink_cuda_inc})
+  set_target_properties(ink_topk_test PROPERTIES CUDA_STANDARD 20 CUDA_STANDARD_REQUIRED ON CUDA_ARCHITECTURES "${STRATA_INK_CUDA_ARCHS}" CUDA_RUNTIME_LIBRARY Shared)
+  target_compile_options(ink_topk_test PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+  target_link_libraries(ink_topk_test PRIVATE CUDA::cudart)
+  add_test(NAME ink_topk_test COMMAND ink_topk_test)
+  set_tests_properties(ink_topk_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
   set(_ink_tc_test_archs "")
   foreach(_a IN LISTS STRATA_INK_CUDA_ARCHS)
     if("${_a}" MATCHES "^([0-9]+)" AND CMAKE_MATCH_1 GREATER_EQUAL 80)
